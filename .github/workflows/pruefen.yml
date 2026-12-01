@@ -1,0 +1,101 @@
+# Prüfungen für jeden Pull Request und main: Stil, Typen und Tests mit dem Testwerkzeug von Home Assistant,
+# hassfest von Home Assistant, die Prüfung von HACS und ein Lauf gegen ein echtes Ablago (Image dms-komplett).
+name: Prüfen
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # Wie Home Assistant selbst.
+          python-version: '3.14'
+      - name: Werkzeuge installieren
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r anforderungen-test.txt -r anforderungen-werkzeuge.txt
+          python -c "import homeassistant.const as c; print('Home Assistant', c.__version__)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Stil und Typen
+        run: |
+          ruff format --check .
+          ruff check .
+          mypy
+      - name: Tests (Abdeckung 100 %)
+        run: pytest -q -p no:sugar --cov=custom_components.ablago --cov-report=term-missing --cov-fail-under=100
+
+  hassfest:
+    name: hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: hassfest
+        run: docker run --rm -v "$GITHUB_WORKSPACE://github/workspace" ghcr.io/home-assistant/hassfest
+
+  hacs:
+    name: HACS
+    runs-on: ubuntu-latest
+    steps:
+      # HACS empfiehlt den Stand von main; hier fest auf einen Commit gepinnt, Dependabot zieht nach.
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
+
+  ablago:
+    name: Gegen Ablago
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Ablago starten und einrichten
+        # Version in ABLAGO_VERSION, wie beim Python-Client in dms-clients.
+        run: .github/scripts/ablago-starten.sh "ghcr.io/motom001/dms-komplett:$(cat ABLAGO_VERSION)"
+      - name: Integration gegen Ablago
+        run: |
+          set -o pipefail
+          pip install -r anforderungen-test.txt
+          pytest -q -p no:sugar -m ablago -rs | tee /tmp/ergebnis.txt
+          # Übersprungene Tests hießen hier: kein Ablago – das darf nicht still durchgehen.
+          if grep -q " skipped" /tmp/ergebnis.txt; then echo "::error::Test gegen Ablago übersprungen"; exit 1; fi
+      - name: Protokoll von Ablago bei Fehlern
+        if: failure()
+        run: docker logs --tail 80 ablago-test 2>&1 || true
+
+  signiert:
+    name: Signed-off-by
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Signed-off-by in allen Commits des Pull Requests
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha }}
+          KOPF: ${{ github.event.pull_request.head.sha }}
+        run: |
+          fehler=0
+          for c in $(git rev-list --no-merges "$BASIS..$KOPF"); do
+            autor=$(git log -1 --format='%an' "$c")
+            case "$autor" in *'[bot]') continue ;; esac
+            git log -1 --format=%B "$c" | grep -q '^Signed-off-by: ' || { echo "::error::Commit $c ohne Signed-off-by"; fehler=1; }
+          done
+          exit $fehler

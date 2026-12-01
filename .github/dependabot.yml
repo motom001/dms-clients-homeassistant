@@ -1,0 +1,20 @@
+# Abhängigkeiten aktuell halten – wie in dms und dms-clients. Dependabot öffnet Pull Requests, die CI prüft sie.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Europe/Berlin }
+    groups:
+      aktionen:
+        patterns: ["*"]
+    commit-message: { prefix: "CI" }
+  - package-ecosystem: pip
+    directory: "/"
+    schedule: { interval: weekly, day: monday, time: "05:00", timezone: Europe/Berlin }
+    # ablago steht auch in custom_components/ablago/manifest.json; ein Test verlangt, dass beide gleich sind.
+    # Deshalb bleibt ablago ein eigener Pull Request, in dem das Manifest von Hand nachgezogen wird.
+    groups:
+      werkzeuge:
+        patterns: ["*"]
+        exclude-patterns: ["ablago"]
+    commit-message: { prefix: "Abhängigkeiten" }

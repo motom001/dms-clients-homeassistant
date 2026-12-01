@@ -1,0 +1,41 @@
+# Release je Version: Steht in VERSION eine Version, für die es noch keinen Tag v<version> gibt, bekommt der Stand
+# auf main Tag und Release – mit dem passenden Abschnitt aus CHANGELOG.md als Text und dem Archiv ablago.zip für die
+# Installation von Hand. HACS bietet jedes neue Release als Update an. Bestehende Tags werden nie verändert.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag, Release und ablago.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ZIEL: ${{ github.sha }}
+        run: |
+          version=$(cat VERSION)
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Release $tag gibt es schon." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          test "$(jq -r .version custom_components/ablago/manifest.json)" = "$version" || { echo "::error::manifest.json passt nicht zu VERSION"; exit 1; }
+          # Abschnitt „## <version>“ bis zur nächsten Überschrift zweiter Ebene.
+          awk -v v="## $version" '$0==v {an=1; next} /^## / && an {exit} an' CHANGELOG.md > notizen.md
+          [ -s notizen.md ] || { echo "::error::CHANGELOG.md hat keinen Abschnitt ## $version"; exit 1; }
+          (cd custom_components && zip -r -X ../ablago.zip ablago -x '*/__pycache__/*')
+          gh release create "$tag" --target "$ZIEL" --title "Ablago für Home Assistant $version" --notes-file notizen.md ablago.zip
+          echo "Release $tag angelegt." >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,11 @@
 # Changelog
 
-Änderungen der Integration für Home Assistant je Version. Ein Release bekommt den Tag `homeassistant-v<version>`.
+Änderungen der Integration für Home Assistant je Version. Ein Release bekommt den Tag `v<version>`. Bis 0.2.0 lag die Integration im Repository [dms-clients](https://github.com/motom001/dms-clients) (Tags `homeassistant-v<version>`).
+
+## 0.3.0
+
+- **Installation über HACS:** Die Integration hat ein eigenes Repository und lässt sich in HACS hinzufügen. HACS bietet neue Versionen dann selbst als Update an.
+- Umgezogen aus dms-clients, mit der Git-Geschichte. Fehler und Wünsche bitte hier melden.
 
 ## 0.2.0
 

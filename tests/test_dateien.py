@@ -32,7 +32,7 @@ def test_requirement_matches_tests() -> None:
 
 
 def test_version_matches_release() -> None:
-    """The release tag homeassistant-v<VERSION> and the manifest name the same version."""
+    """The release tag v<VERSION> and the manifest name the same version."""
     manifest = json.loads((ORDNER / "manifest.json").read_text(encoding="utf-8"))
     version = (Path(__file__).parents[1] / "VERSION").read_text(encoding="utf-8").strip()
     assert manifest["version"] == version

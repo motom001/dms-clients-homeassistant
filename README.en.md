@@ -4,7 +4,7 @@
 
 The **Ablago** integration shows the counters of one person in [Ablago](https://github.com/motom001/dms) in [Home Assistant](https://www.home-assistant.io/): **new mail, to do and overdue**. Use them for dashboards and automations, for example a lamp that lights up when there is new mail, or a notification on your phone.
 
-It talks to Ablago through the library [`ablago`](https://pypi.org/project/ablago/) (folder [`python/`](../python/)) and is built so that it can later be included in Home Assistant itself ([#3](https://github.com/motom001/dms-clients/issues/3)). Until then you can install it by hand.
+It talks to Ablago through the library [`ablago`](https://pypi.org/project/ablago/) (source in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) and is installed through [HACS](https://hacs.xyz/). Home Assistant no longer accepts new integrations into its core; HACS is the way for custom integrations.
 
 Tested with Home Assistant 2026.10 and Ablago 0.290.8.
 
@@ -23,10 +23,17 @@ One device per person with these entities:
 
 A key of the level "counters only" gives nothing more: no titles, no senders, no content. While Ablago is unreachable, the counters are "unavailable" and "Connectivity" is off.
 
-## Install (to try it out)
+## Install
 
-1. From the latest [release "Ablago für Home Assistant"](https://github.com/motom001/dms-clients/releases?q=homeassistant-v&expanded=true), download `ablago.zip` and unpack it into the folder `custom_components` of your Home Assistant configuration, so that `custom_components/ablago/manifest.json` is there. (Or copy the folder [`custom_components/ablago`](custom_components/ablago/) from here.)
-2. Restart Home Assistant.
+**With HACS (recommended):**
+
+1. In Home Assistant, open **HACS**, top right **⋮ → Custom repositories**.
+2. Enter `https://github.com/motom001/dms-clients-homeassistant`, type **Integration**, **Add**.
+3. Search HACS for **Ablago**, **Download**, then restart Home Assistant.
+
+HACS then offers new versions as updates.
+
+**By hand:** From the latest [release](https://github.com/motom001/dms-clients-homeassistant/releases/latest), download `ablago.zip` and unpack it into the folder `custom_components` of your Home Assistant configuration, so that `custom_components/ablago/manifest.json` is there. Then restart Home Assistant.
 
 Home Assistant fetches the library `ablago` from PyPI on the first start.
 
@@ -68,17 +75,16 @@ The integration asks **once a minute**. If nothing changed, Ablago answers with 
 
 ## Remove
 
-**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Security → API keys**. For a manual installation, delete the folder `custom_components/ablago` afterwards.
+**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Security → API keys**. Then in HACS **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
 
 ## Development
 
 ```bash
-cd homeassistant
 pip install -r anforderungen-test.txt -r anforderungen-werkzeuge.txt   # Python 3.14 like Home Assistant
 ruff format --check . && ruff check . && mypy
 pytest -q -p no:sugar --cov=custom_components.ablago --cov-fail-under=100
 ```
 
-Against a real Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In CI, the image `dms-komplett` starts for this in the version the Python client is tested against; Home Assistant's `hassfest` check runs as well.
+Against a real Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In CI, the image `dms-komplett` starts for this in the version from `ABLAGO_VERSION`; Home Assistant's `hassfest` check and the HACS check run as well.
 
 Code, comments and `strings.json` are in English, as Home Assistant requires for integrations. `translations/en.json` is a copy of `strings.json`, `translations/de.json` the German version; a test keeps the three in line. The status of Home Assistant's [quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/) is kept in `custom_components/ablago/quality_scale.yaml`.
