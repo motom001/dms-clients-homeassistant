@@ -1,5 +1,5 @@
 # Prüfungen für jeden Pull Request und main: Stil, Typen und Tests mit dem Testwerkzeug von Home Assistant,
-# hassfest von Home Assistant, die Prüfung von HACS und ein Lauf gegen ein echtes Ablago (Image dms-komplett).
+# hassfest von Home Assistant und ein Lauf gegen ein echtes Ablago (Image dms-komplett).
 name: Prüfen
 
 on:
@@ -44,15 +44,6 @@ jobs:
           persist-credentials: false
       - name: hassfest
         run: docker run --rm -v "$GITHUB_WORKSPACE://github/workspace" ghcr.io/home-assistant/hassfest
-
-  hacs:
-    name: HACS
-    runs-on: ubuntu-latest
-    steps:
-      # HACS empfiehlt den Stand von main; hier fest auf einen Commit gepinnt, Dependabot zieht nach.
-      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
-        with:
-          category: integration
 
   ablago:
     name: Gegen Ablago

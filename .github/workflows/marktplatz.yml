@@ -1,0 +1,25 @@
+# Prüfung für den Marktplatz von Home Assistant (früher HACS): dieselben Regeln wie für den Katalog hacs/default.
+# Läuft bei jedem Pull Request, auf main und jede Nacht, weil sich die Regeln ändern können.
+name: Marktplatz
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hacs:
+    name: Marktplatz (hacs/action)
+    runs-on: ubuntu-latest
+    steps:
+      # HACS empfiehlt den Stand von main; hier fest auf einen Commit gepinnt, Dependabot zieht nach.
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with:
+          category: integration
+
