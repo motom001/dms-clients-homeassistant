@@ -128,13 +128,29 @@ async def test_reauth_flow_errors(
     mock_client.zaehler.side_effect = side_effect
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "dms_neu"})
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == errors
+    # The reauth form has no address field: address problems are shown for the whole form.
+    assert result["errors"] == {("base" if field == CONF_URL else field): e for field, e in errors.items()}
     assert mock_config_entry.data[CONF_API_KEY] == API_KEY
 
     mock_client.zaehler.side_effect = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "dms_neu"})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
+
+
+async def test_reauth_flow_key_of_other_entry(
+    hass: HomeAssistant, mock_client: MagicMock, mock_config_entry: MockConfigEntry
+) -> None:
+    """The key of another person's entry for the same Ablago is refused, nothing changes."""
+    mock_config_entry.add_to_hass(hass)
+    other = MockConfigEntry(domain=DOMAIN, title="ablago.example.org", data={**USER_INPUT, CONF_API_KEY: "dms_sabrina"})
+    other.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "dms_sabrina"})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert mock_config_entry.data[CONF_API_KEY] == API_KEY
+    mock_client.zaehler.assert_not_awaited()
 
 
 async def test_reconfigure_flow(

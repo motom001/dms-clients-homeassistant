@@ -2,6 +2,11 @@
 
 Änderungen der Integration für Home Assistant je Version. Ein Release bekommt den Tag `homeassistant-v<version>`.
 
+## 0.2.0
+
+- **Neuer Schlüssel ohne Neueinrichtung, genauer:** Gehört der neue Schlüssel schon zu einem anderen Eintrag für dieselbe Ablago (z. B. der Schlüssel einer anderen Person), lehnt Home Assistant ihn ab, statt zwei Einträge mit demselben Schlüssel zu haben. Probleme mit der Adresse (nicht erreichbar, Zertifikat, Umleitung) zeigt das Formular jetzt verständlich an; vorher blieben sie im Formular ohne Adressfeld unsichtbar.
+- Bibliothek `ablago` 0.2.0.
+
 ## 0.1.1
 
 - **Logo von Ablago in Home Assistant** (Ordner `brand/`, Symbol und Logo hell und dunkel): Seit Home Assistant 2026.3 bringen eigene Integrationen ihr Logo selbst mit; vorher stand an ihrer Stelle ein Platzhalter.

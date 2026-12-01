@@ -89,14 +89,24 @@ class AblagoConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             data = {**entry.data, CONF_API_KEY: user_input[CONF_API_KEY]}
+            # The new key must not belong to another entry for the same Ablago (one entry per person).
+            if any(
+                other.entry_id != entry.entry_id
+                and other.data.get(CONF_URL) == data[CONF_URL]
+                and other.data.get(CONF_API_KEY) == data[CONF_API_KEY]
+                for other in self._async_current_entries(include_ignore=False)
+            ):
+                return self.async_abort(reason="already_configured")
             errors = await self._validate_input(data)
+            # The form only has the key; problems with the address are shown for the whole form.
+            errors = {("base" if field == CONF_URL else field): error for field, error in errors.items()}
             if not errors:
                 return self.async_update_reload_and_abort(entry, data=data)
 
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=STEP_REAUTH_DATA_SCHEMA,
-            description_placeholders={"url": entry.data[CONF_URL]},
+            description_placeholders={**PLACEHOLDERS, "url": entry.data[CONF_URL]},
             errors=errors,
         )
 
