@@ -2,6 +2,12 @@
 
 Änderungen der Integration für Home Assistant je Version. Ein Release bekommt den Tag `v<version>`. Bis 0.2.0 lag die Integration im Repository [dms-clients](https://github.com/motom001/dms-clients) (Tags `homeassistant-v<version>`).
 
+## 0.3.1
+
+- **Installation über den Marktplatz** von Home Assistant 2026.11 beschrieben (ersetzt HACS); HACS bleibt für ältere Versionen.
+- Prüfung für den Marktplatz läuft zusätzlich jede Nacht.
+- Kategorie „Dokumente & Fotos“ im Manifest: Im Marktplatz steht Ablago dort, wo man nach Dokumenten sucht.
+
 ## 0.3.0
 
 - **Installation über HACS:** Die Integration hat ein eigenes Repository und lässt sich in HACS hinzufügen. HACS bietet neue Versionen dann selbst als Update an.

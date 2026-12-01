@@ -4,7 +4,7 @@
 
 Die Integration **Ablago** zeigt in [Home Assistant](https://www.home-assistant.io/) die Zahlen einer Person aus [Ablago](https://github.com/motom001/dms): **neue Post, Zu erledigen und Überfälliges**. Damit lassen sich Dashboards und Automationen bauen, etwa eine Lampe, die bei neuer Post leuchtet, oder eine Benachrichtigung aufs Handy.
 
-Sie spricht über die Bibliothek [`ablago`](https://pypi.org/project/ablago/) mit Ablago (Quelltext in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) und wird über [HACS](https://hacs.xyz/) installiert. Home Assistant nimmt keine neuen Integrationen mehr in den Kern auf; HACS ist der Weg für eigene Integrationen.
+Sie spricht über die Bibliothek [`ablago`](https://pypi.org/project/ablago/) mit Ablago (Quelltext in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) und wird über den Marktplatz von Home Assistant installiert (bis 2026.10 über [HACS](https://hacs.xyz/)). Home Assistant nimmt keine neuen Integrationen mehr in den Kern auf; der Marktplatz ist der Weg für eigene Integrationen.
 
 Getestet mit Home Assistant 2026.10 und Ablago 0.290.8.
 
@@ -25,13 +25,15 @@ Mehr gibt ein Schlüssel „nur Zähler“ nicht her: keine Titel, keine Absende
 
 ## Installieren
 
-**Über HACS (empfohlen):**
+**Über den Marktplatz (Home Assistant 2026.11 und neuer):**
 
-1. In Home Assistant **HACS** öffnen, oben rechts **⋮ → Benutzerdefinierte Repositories**.
-2. Adresse `https://github.com/motom001/dms-clients-homeassistant` eintragen, Typ **Integration**, **Hinzufügen**.
-3. In HACS nach **Ablago** suchen, **Herunterladen**, danach Home Assistant neu starten.
+1. In Home Assistant **Einstellungen → Marktplatz** öffnen.
+2. Nach **Ablago** suchen. Steht Ablago (noch) nicht in der Liste: **Über Link hinzufügen** und `https://github.com/motom001/dms-clients-homeassistant` eintragen. Dafür fragt Home Assistant einmal nach einer Verbindung zu GitHub; sie liest nur Öffentliches.
+3. **Herunterladen**, danach Home Assistant neu starten.
 
-Neue Versionen bietet HACS dann selbst als Update an.
+Neue Versionen bietet der Marktplatz dann selbst als Update an.
+
+**Mit HACS (bis Home Assistant 2026.10):** HACS öffnen, **⋮ → Benutzerdefinierte Repositories**, dieselbe Adresse mit Typ **Integration** hinzufügen, nach **Ablago** suchen und herunterladen.
 
 **Von Hand:** Am neuesten [Release](https://github.com/motom001/dms-clients-homeassistant/releases/latest) das Archiv `ablago.zip` herunterladen und in den Ordner `custom_components` deiner Home-Assistant-Konfiguration auspacken, sodass dort `custom_components/ablago/manifest.json` liegt. Danach Home Assistant neu starten.
 
@@ -75,7 +77,7 @@ Die Integration fragt **einmal in der Minute** nach. Hat sich nichts geändert, 
 
 ## Entfernen
 
-**Einstellungen → Geräte & Dienste → Ablago → Eintrag → Löschen**, dann den Schlüssel in Ablago unter **Mein Konto → Sicherheit → API-Schlüssel** widerrufen. Danach in HACS **Ablago → ⋮ → Entfernen**, bei einer Installation von Hand den Ordner `custom_components/ablago` löschen.
+**Einstellungen → Geräte & Dienste → Ablago → Eintrag → Löschen**, dann den Schlüssel in Ablago unter **Mein Konto → Sicherheit → API-Schlüssel** widerrufen. Danach im Marktplatz (oder in HACS) **Ablago → ⋮ → Entfernen**, bei einer Installation von Hand den Ordner `custom_components/ablago` löschen.
 
 ## Entwickeln
 
@@ -85,6 +87,6 @@ ruff format --check . && ruff check . && mypy
 pytest -q -p no:sugar --cov=custom_components.ablago --cov-fail-under=100
 ```
 
-Gegen ein echtes Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In der CI startet dafür das Image `dms-komplett` in der Version aus `ABLAGO_VERSION`; dazu laufen die Prüfung `hassfest` von Home Assistant und die Prüfung von HACS.
+Gegen ein echtes Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In der CI startet dafür das Image `dms-komplett` in der Version aus `ABLAGO_VERSION`; dazu laufen die Prüfung `hassfest` von Home Assistant und die Prüfung für den Marktplatz (`hacs/action`).
 
 Code, Kommentare und `strings.json` sind auf Englisch, wie es Home Assistant für Integrationen verlangt. `translations/en.json` ist eine Kopie von `strings.json`, `translations/de.json` die deutsche Fassung; ein Test hält die drei gleich. Den Stand der [Qualitätsstufen](https://developers.home-assistant.io/docs/core/integration-quality-scale/) von Home Assistant führt `custom_components/ablago/quality_scale.yaml`.

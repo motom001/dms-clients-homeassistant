@@ -1,6 +1,7 @@
 {
   "domain": "ablago",
   "name": "Ablago",
+  "categories": ["productivity_information.documents_photos"],
   "codeowners": ["@motom001"],
   "config_flow": true,
   "documentation": "https://github.com/motom001/dms-clients-homeassistant",
@@ -9,5 +10,5 @@
   "issue_tracker": "https://github.com/motom001/dms-clients-homeassistant/issues",
   "loggers": ["ablago"],
   "requirements": ["ablago==0.2.0"],
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

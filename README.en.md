@@ -4,7 +4,7 @@
 
 The **Ablago** integration shows the counters of one person in [Ablago](https://github.com/motom001/dms) in [Home Assistant](https://www.home-assistant.io/): **new mail, to do and overdue**. Use them for dashboards and automations, for example a lamp that lights up when there is new mail, or a notification on your phone.
 
-It talks to Ablago through the library [`ablago`](https://pypi.org/project/ablago/) (source in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) and is installed through [HACS](https://hacs.xyz/). Home Assistant no longer accepts new integrations into its core; HACS is the way for custom integrations.
+It talks to Ablago through the library [`ablago`](https://pypi.org/project/ablago/) (source in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) and is installed from the Home Assistant Marketplace (up to 2026.10 through [HACS](https://hacs.xyz/)). Home Assistant no longer accepts new integrations into its core; the Marketplace is the way for custom integrations.
 
 Tested with Home Assistant 2026.10 and Ablago 0.290.8.
 
@@ -25,13 +25,15 @@ A key of the level "counters only" gives nothing more: no titles, no senders, no
 
 ## Install
 
-**With HACS (recommended):**
+**From the Marketplace (Home Assistant 2026.11 and newer):**
 
-1. In Home Assistant, open **HACS**, top right **⋮ → Custom repositories**.
-2. Enter `https://github.com/motom001/dms-clients-homeassistant`, type **Integration**, **Add**.
-3. Search HACS for **Ablago**, **Download**, then restart Home Assistant.
+1. In Home Assistant, open **Settings → Marketplace**.
+2. Search for **Ablago**. If it is not listed (yet): **Add from link** and enter `https://github.com/motom001/dms-clients-homeassistant`. Home Assistant asks once for a GitHub connection for this; it only reads public information.
+3. **Download**, then restart Home Assistant.
 
-HACS then offers new versions as updates.
+The Marketplace then offers new versions as updates.
+
+**With HACS (up to Home Assistant 2026.10):** open HACS, **⋮ → Custom repositories**, add the same address with type **Integration**, search for **Ablago** and download it.
 
 **By hand:** From the latest [release](https://github.com/motom001/dms-clients-homeassistant/releases/latest), download `ablago.zip` and unpack it into the folder `custom_components` of your Home Assistant configuration, so that `custom_components/ablago/manifest.json` is there. Then restart Home Assistant.
 
@@ -75,7 +77,7 @@ The integration asks **once a minute**. If nothing changed, Ablago answers with 
 
 ## Remove
 
-**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Security → API keys**. Then in HACS **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
+**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Security → API keys**. Then in the Marketplace (or HACS) **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
 
 ## Development
 
@@ -85,6 +87,6 @@ ruff format --check . && ruff check . && mypy
 pytest -q -p no:sugar --cov=custom_components.ablago --cov-fail-under=100
 ```
 
-Against a real Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In CI, the image `dms-komplett` starts for this in the version from `ABLAGO_VERSION`; Home Assistant's `hassfest` check and the HACS check run as well.
+Against a real Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In CI, the image `dms-komplett` starts for this in the version from `ABLAGO_VERSION`; Home Assistant's `hassfest` check and the Marketplace check (`hacs/action`) run as well.
 
 Code, comments and `strings.json` are in English, as Home Assistant requires for integrations. `translations/en.json` is a copy of `strings.json`, `translations/de.json` the German version; a test keeps the three in line. The status of Home Assistant's [quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/) is kept in `custom_components/ablago/quality_scale.yaml`.
