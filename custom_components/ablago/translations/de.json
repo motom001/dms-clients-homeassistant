@@ -7,17 +7,19 @@
     },
     "error": {
       "cannot_connect": "Unter dieser Adresse ist Ablago nicht erreichbar. Prüfe die Adresse und ob Ablago läuft.",
+      "counters_key_needed": "Dieser Eintrag zeigt die Zahlen einer Person. Nimm hier einen Schlüssel der Stufe „nur Zähler“ (oder „nur lesen“). Ein Schlüssel der Stufe „Betriebszustand“ richtet das Gerät „Ablago · System“ als eigenen Eintrag ein.",
       "invalid_api_key": "Ablago nimmt diesen Schlüssel nicht an. Vielleicht ist er falsch abgetippt, widerrufen oder abgelaufen.",
       "invalid_url": "Gib die vollständige Adresse mit http oder https an, zum Beispiel {example_url}.",
       "not_ablago": "Unter dieser Adresse antwortet keine Ablago, oder sie ist zu alt. Nimm die Adresse, mit der du Ablago im Browser öffnest.",
       "redirect": "Die Adresse leitet woandershin um. Nimm die Adresse, bei der Ablago am Ende ankommt, meist eine mit https.",
       "ssl_error": "Dem Zertifikat von Ablago wird nicht vertraut (abgelaufen, selbst signiert oder für einen anderen Namen). Bring das Zertifikat in Ordnung oder schalte die Prüfung des Zertifikats aus.",
+      "system_key_needed": "Dieser Eintrag ist das Gerät „Ablago · System“. Er braucht einen Schlüssel der Stufe „Betriebszustand“, und dessen Person muss in der Werkbank etwas verwalten.",
       "unknown": "Unerwarteter Fehler. Einzelheiten stehen im Protokoll von Home Assistant."
     },
     "step": {
       "user": {
         "title": "Ablago verbinden",
-        "description": "Jede Person richtet ihren eigenen Eintrag ein. Den Schlüssel der Stufe „nur Zähler“ legst du in Ablago unter Mein Konto → Sicherheit → API-Schlüssel an. Benenne das Gerät danach nach der Person, zum Beispiel „Ablago · Lena“.",
+        "description": "Jede Person richtet ihren eigenen Eintrag mit einem Schlüssel der Stufe „nur Zähler“ ein. Wer Ablago verwaltet, kann mit einem Schlüssel der Stufe „Betriebszustand“ das Gerät „Ablago · System“ einrichten: Es zeigt Updates, die Sicherung und Warnungen. Schlüssel legst du in Ablago unter Mein Konto → Schnittstellen → API-Schlüssel an. Benenne das Gerät einer Person danach nach ihr, zum Beispiel „Ablago · Lena“.",
         "data": {
           "url": "Adresse",
           "api_key": "API-Schlüssel",
@@ -25,7 +27,7 @@
         },
         "data_description": {
           "url": "Die Adresse, mit der du Ablago im Browser öffnest, zum Beispiel {example_url}.",
-          "api_key": "Schlüssel der Stufe „nur Zähler“ aus Mein Konto → Sicherheit → API-Schlüssel. Er kann nur die Zahlen lesen.",
+          "api_key": "Schlüssel der Stufe „nur Zähler“ (Zahlen einer Person) oder „Betriebszustand“ (Gerät „Ablago · System“) aus Mein Konto → Schnittstellen → API-Schlüssel.",
           "verify_ssl": "Lass das an. Schalte es nur für ein selbst signiertes Zertifikat im Heimnetz aus."
         }
       },
@@ -38,18 +40,18 @@
         },
         "data_description": {
           "url": "Die Adresse, mit der du Ablago im Browser öffnest, zum Beispiel {example_url}.",
-          "api_key": "Schlüssel der Stufe „nur Zähler“ aus Mein Konto → Sicherheit → API-Schlüssel. Er kann nur die Zahlen lesen.",
+          "api_key": "Schlüssel der Stufe „nur Zähler“ (Zahlen einer Person) oder „Betriebszustand“ (Gerät „Ablago · System“) aus Mein Konto → Schnittstellen → API-Schlüssel.",
           "verify_ssl": "Lass das an. Schalte es nur für ein selbst signiertes Zertifikat im Heimnetz aus."
         }
       },
       "reauth_confirm": {
         "title": "Neuer Schlüssel für Ablago",
-        "description": "Ablago unter {url} nimmt den Schlüssel nicht mehr an. Lege unter Mein Konto → Sicherheit → API-Schlüssel einen neuen Schlüssel der Stufe „nur Zähler“ an und trage ihn hier ein.",
+        "description": "Ablago unter {url} nimmt den Schlüssel nicht mehr an. Lege unter Mein Konto → Schnittstellen → API-Schlüssel einen neuen Schlüssel derselben Stufe an und trage ihn hier ein.",
         "data": {
           "api_key": "API-Schlüssel"
         },
         "data_description": {
-          "api_key": "Schlüssel der Stufe „nur Zähler“ aus Mein Konto → Sicherheit → API-Schlüssel. Er kann nur die Zahlen lesen."
+          "api_key": "Schlüssel der Stufe „nur Zähler“ (Zahlen einer Person) oder „Betriebszustand“ (Gerät „Ablago · System“) aus Mein Konto → Schnittstellen → API-Schlüssel."
         }
       }
     }
@@ -72,6 +74,50 @@
       },
       "last_change": {
         "name": "Letzte Änderung"
+      },
+      "backup": {
+        "name": "Sicherung",
+        "state": {
+          "ok": "In Ordnung",
+          "too_old": "Zu alt",
+          "failed": "Fehlgeschlagen",
+          "none": "Noch keine"
+        }
+      },
+      "last_backup": {
+        "name": "Letzte erfolgreiche Sicherung"
+      },
+      "critical": {
+        "name": "Kritische Meldungen",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          }
+        }
+      },
+      "warnings": {
+        "name": "Warnungen",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          }
+        }
+      },
+      "notes": {
+        "name": "Hinweise",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          }
+        }
+      }
+    },
+    "update": {
+      "ablago": {
+        "name": "Ablago"
+      },
+      "package": {
+        "name": "Paket {name}"
       }
     }
   },

@@ -9,7 +9,7 @@ rules:
     comment: The integration does not register actions.
   appropriate-polling:
     status: done
-    comment: Once a minute; Ablago answers unchanged counters with 304 and no body.
+    comment: Once a minute for a person (304 when unchanged), every 5 minutes for "Ablago · System" (304 when unchanged), new versions on GitHub and in the package catalog at most once a day.
   brands: todo
   common-modules: done
   config-flow-test-coverage: done

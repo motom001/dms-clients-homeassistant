@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](README.en.md)
 
-Die Integration **Ablago** zeigt in [Home Assistant](https://www.home-assistant.io/) die Zahlen einer Person aus [Ablago](https://github.com/motom001/dms): **neue Post, Zu erledigen und Überfälliges**. Damit lassen sich Dashboards und Automationen bauen, etwa eine Lampe, die bei neuer Post leuchtet, oder eine Benachrichtigung aufs Handy.
+Die Integration **Ablago** zeigt in [Home Assistant](https://www.home-assistant.io/) die Zahlen einer Person aus [Ablago](https://github.com/motom001/dms): **neue Post, Zu erledigen und Überfälliges**. Damit lassen sich Dashboards und Automationen bauen, etwa eine Lampe, die bei neuer Post leuchtet, oder eine Benachrichtigung aufs Handy. Wer Ablago verwaltet, kann zusätzlich das Gerät **„Ablago · System“** einrichten: Updates für Ablago und die Pakete, den Stand der Sicherung und die Warnungen der Werkbank.
 
 Sie spricht über die Bibliothek [`ablago`](https://pypi.org/project/ablago/) mit Ablago (Quelltext in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) und wird über den Marktplatz von Home Assistant installiert (bis 2026.10 über [HACS](https://hacs.xyz/)). Home Assistant nimmt keine neuen Integrationen mehr in den Kern auf; der Marktplatz ist der Weg für eigene Integrationen.
 
@@ -41,7 +41,7 @@ Home Assistant lädt die Bibliothek `ablago` beim ersten Start selbst von PyPI.
 
 ## Einrichten
 
-1. In Ablago: **Mein Konto → Sicherheit → API-Schlüssel**, einen Schlüssel der Stufe **„nur Zähler“** anlegen. Er kann nur die Zahlen lesen.
+1. In Ablago: **Mein Konto → Schnittstellen → API-Schlüssel**, einen Schlüssel der Stufe **„nur Zähler“** anlegen. Er kann nur die Zahlen lesen.
 2. In Home Assistant: **Einstellungen → Geräte & Dienste → Integration hinzufügen → Ablago**.
 3. **Adresse** (wie im Browser, z. B. `https://ablago.example.org`) und **API-Schlüssel** eintragen. „Zertifikat prüfen“ bleibt an, außer bei einem selbst signierten Zertifikat im Heimnetz.
 4. Das neue Gerät nach der Person umbenennen, z. B. in „Ablago · Lena“, und Home Assistant die Entitäts-IDs gleich mit ändern lassen. Der Schlüssel verrät nicht, wem er gehört; deshalb heißt das Gerät zuerst wie die Adresse.
@@ -71,13 +71,56 @@ actions:
         {{ states('sensor.ablago_lena_neue_post') }} neue Post wartet.
 ```
 
+## Ablago · System: Updates, Sicherung und Warnungen
+
+Für Personen, die Ablago verwalten, gibt es ein zweites Gerät **„Ablago · System“** (ab Ablago 0.349). Es braucht einen eigenen Schlüssel der Stufe **„Betriebszustand“** und zeigt:
+
+| Entität | Art | Bedeutung |
+| --- | --- | --- |
+| Ablago | Update | installierte Version von Ablago und die neueste bei GitHub, mit Link zu den Release-Notizen |
+| Paket … | Update | je installiertem Paket die Version und die neueste im Paketkatalog |
+| Sicherung | Sensor (Auswahl) | `ok`, `too_old` (zu alt), `failed` (fehlgeschlagen) oder `none` (noch keine) |
+| Letzte erfolgreiche Sicherung | Sensor (Zeitpunkt) | wann die letzte Sicherung gelungen ist |
+| Kritische Meldungen | Sensor | Anzahl der kritischen Meldungen der Werkbank; Attribut `codes` nennt sie |
+| Warnungen | Sensor | Anzahl der Warnungen; Attribut `codes` |
+| Hinweise | Sensor (Diagnose, aus) | Anzahl der Hinweise; Attribut `codes` |
+| Konnektivität | Binärer Sensor (Diagnose) | wie beim Gerät einer Person |
+
+**Was der Schlüssel liest:** nur Versionen, Zustände und Codes wie `sicherung.alt` oder `mail` – keine Namen, keine Adressen, keine Inhalte. Er erreicht in Ablago nichts anderes, auch nicht die Post der Person, die ihn angelegt hat. Was die Person verwaltet, gilt bei jeder Abfrage neu: Wer nur „Pakete“ verwaltet, bekommt keine Sicherung und keine Warnungen aus anderen Bereichen; verwaltet sie nichts mehr, meldet Home Assistant „Erneute Authentifizierung erforderlich“.
+
+**Updates nur zum Anzeigen:** Installieren lässt sich aus Home Assistant nichts. Ablago aktualisierst du wie gewohnt (z. B. neues Docker-Image), Pakete in der Werkbank unter **Pakete**. Ob es Neueres gibt, fragt Home Assistant selbst nach, höchstens **einmal am Tag**: bei GitHub (`api.github.com`, letztes Release von Ablago) und im Paketkatalog, aus dem ein Paket stammt. Ablago selbst verbindet sich dafür nirgends hin.
+
+**Einrichten:**
+
+1. In Ablago: **Mein Konto → Schnittstellen → API-Schlüssel**, einen Schlüssel der Stufe **„Betriebszustand“** anlegen. Die Stufe gibt es nur für Personen, die verwalten, und Ablago fragt vorher noch einmal nach dem Passwort.
+2. In Home Assistant wie oben **Integration hinzufügen → Ablago**, Adresse und diesen Schlüssel eintragen. Die Integration erkennt die Stufe selbst und legt das Gerät „Ablago · System“ an.
+
+Das Gerät fragt alle **5 Minuten** nach; hat sich nichts geändert, antwortet Ablago mit `304`.
+
+**Beispiel – Nachricht, wenn die Sicherung fehlschlägt:**
+
+```yaml
+alias: Ablago-Sicherung fehlgeschlagen
+triggers:
+  - trigger: state
+    entity_id: sensor.ablago_system_sicherung
+    to: failed
+actions:
+  - action: notify.mobile_app_lenas_handy
+    data:
+      title: Ablago
+      message: >
+        Die Sicherung ist fehlgeschlagen. Letzte erfolgreiche:
+        {{ states('sensor.ablago_system_letzte_erfolgreiche_sicherung') }}
+```
+
 ## Aktualisierung
 
-Die Integration fragt **einmal in der Minute** nach. Hat sich nichts geändert, antwortet Ablago mit `304` ohne Inhalt; das kostet fast nichts. Neue Post erscheint also spätestens nach einer Minute.
+Das Gerät einer Person fragt **einmal in der Minute** nach. Hat sich nichts geändert, antwortet Ablago mit `304` ohne Inhalt; das kostet fast nichts. Neue Post erscheint also spätestens nach einer Minute.
 
 ## Entfernen
 
-**Einstellungen → Geräte & Dienste → Ablago → Eintrag → Löschen**, dann den Schlüssel in Ablago unter **Mein Konto → Sicherheit → API-Schlüssel** widerrufen. Danach im Marktplatz (oder in HACS) **Ablago → ⋮ → Entfernen**, bei einer Installation von Hand den Ordner `custom_components/ablago` löschen.
+**Einstellungen → Geräte & Dienste → Ablago → Eintrag → Löschen**, dann den Schlüssel in Ablago unter **Mein Konto → Schnittstellen → API-Schlüssel** widerrufen. Bei „Ablago · System“ ebenso den Schlüssel „Betriebszustand“ widerrufen. Danach im Marktplatz (oder in HACS) **Ablago → ⋮ → Entfernen**, bei einer Installation von Hand den Ordner `custom_components/ablago` löschen.
 
 ## Entwickeln
 

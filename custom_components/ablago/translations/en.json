@@ -7,17 +7,19 @@
     },
     "error": {
       "cannot_connect": "Ablago is not reachable at this address. Check the address and whether Ablago is running.",
+      "counters_key_needed": "This entry shows the counters of a person. Use a key of the level \"counters only\" (or \"read only\") here; a key of the level \"system status\" sets up the device \"Ablago · System\" as its own entry.",
       "invalid_api_key": "Ablago does not accept this key. It may be mistyped, revoked or expired.",
       "invalid_url": "Enter the full address including http or https, for example {example_url}.",
       "not_ablago": "No Ablago answers at this address, or it is too old. Use the address you open Ablago with in the browser.",
       "redirect": "The address redirects elsewhere. Use the address Ablago ends up at, usually one starting with https.",
       "ssl_error": "The certificate of Ablago is not trusted (expired, self-signed or for another name). Fix the certificate or turn off the certificate check.",
+      "system_key_needed": "This entry is the device \"Ablago · System\". It needs a key of the level \"system status\", and its person must manage something in the workbench.",
       "unknown": "Unexpected error. Details are in the Home Assistant log."
     },
     "step": {
       "user": {
         "title": "Connect Ablago",
-        "description": "Every person adds their own entry. Create a key of the level \"counters only\" in Ablago under My account → Security → API keys. Afterwards, rename the device after the person, for example \"Ablago · Lena\".",
+        "description": "Every person adds their own entry with a key of the level \"counters only\". Whoever manages Ablago can add the device \"Ablago · System\" with a key of the level \"system status\": it shows updates, the backup and warnings. Create keys in Ablago under My account → Connections → API keys. Afterwards, rename a person's device after them, for example \"Ablago · Lena\".",
         "data": {
           "url": "Address",
           "api_key": "API key",
@@ -25,7 +27,7 @@
         },
         "data_description": {
           "url": "The address you open Ablago with in the browser, for example {example_url}.",
-          "api_key": "Key of the level \"counters only\" from My account → Security → API keys. It can only read the counters.",
+          "api_key": "Key of the level \"counters only\" (a person's counters) or \"system status\" (device \"Ablago · System\") from My account → Connections → API keys.",
           "verify_ssl": "Leave this on. Turn it off only for a self-signed certificate in your home network."
         }
       },
@@ -38,18 +40,18 @@
         },
         "data_description": {
           "url": "The address you open Ablago with in the browser, for example {example_url}.",
-          "api_key": "Key of the level \"counters only\" from My account → Security → API keys. It can only read the counters.",
+          "api_key": "Key of the level \"counters only\" (a person's counters) or \"system status\" (device \"Ablago · System\") from My account → Connections → API keys.",
           "verify_ssl": "Leave this on. Turn it off only for a self-signed certificate in your home network."
         }
       },
       "reauth_confirm": {
         "title": "New key for Ablago",
-        "description": "Ablago at {url} no longer accepts the key. Create a new key of the level \"counters only\" under My account → Security → API keys and enter it here.",
+        "description": "Ablago at {url} no longer accepts the key. Create a new key of the same level under My account → Connections → API keys and enter it here.",
         "data": {
           "api_key": "API key"
         },
         "data_description": {
-          "api_key": "Key of the level \"counters only\" from My account → Security → API keys. It can only read the counters."
+          "api_key": "Key of the level \"counters only\" (a person's counters) or \"system status\" (device \"Ablago · System\") from My account → Connections → API keys."
         }
       }
     }
@@ -72,6 +74,50 @@
       },
       "last_change": {
         "name": "Last change"
+      },
+      "backup": {
+        "name": "Backup",
+        "state": {
+          "ok": "OK",
+          "too_old": "Too old",
+          "failed": "Failed",
+          "none": "None yet"
+        }
+      },
+      "last_backup": {
+        "name": "Last successful backup"
+      },
+      "critical": {
+        "name": "Critical messages",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          }
+        }
+      },
+      "warnings": {
+        "name": "Warnings",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          }
+        }
+      },
+      "notes": {
+        "name": "Notes",
+        "state_attributes": {
+          "codes": {
+            "name": "Codes"
+          }
+        }
+      }
+    },
+    "update": {
+      "ablago": {
+        "name": "Ablago"
+      },
+      "package": {
+        "name": "Package {name}"
       }
     }
   },

@@ -2,6 +2,13 @@
 
 Änderungen der Integration für Home Assistant je Version. Ein Release bekommt den Tag `v<version>`. Bis 0.2.0 lag die Integration im Repository [dms-clients](https://github.com/motom001/dms-clients) (Tags `homeassistant-v<version>`).
 
+## 0.4.0
+
+- **Neues Gerät „Ablago · System“** für Personen, die Ablago verwalten (dms-clients #54), mit einem Schlüssel der Stufe „Betriebszustand“ (ab Ablago 0.349, dms #1822): Update-Entitäten für Ablago und jedes installierte Paket (nur Anzeige, ohne Installieren), Sensoren für Sicherung und letzte erfolgreiche Sicherung, Anzahl der kritischen Meldungen, Warnungen und Hinweise der Werkbank mit den Codes als Attribut. Die Integration erkennt die Stufe des Schlüssels beim Einrichten selbst.
+- Neuere Versionen fragt Home Assistant selbst nach, höchstens einmal am Tag: bei GitHub für Ablago, im Paketkatalog für die Pakete. Ablago verbindet sich dafür nirgends hin.
+- Pfad zum Schlüssel korrigiert: **Mein Konto → Schnittstellen → API-Schlüssel**.
+- Bibliothek `ablago` 0.3.0.
+
 ## 0.3.1
 
 - **Installation über den Marktplatz** von Home Assistant 2026.11 beschrieben (ersetzt HACS); HACS bleibt für ältere Versionen.
