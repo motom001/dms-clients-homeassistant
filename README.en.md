@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) · **English**
 
-The **Ablago** integration shows the counters of one person in [Ablago](https://github.com/motom001/dms) in [Home Assistant](https://www.home-assistant.io/): **new mail, to do and overdue**. Use them for dashboards and automations, for example a lamp that lights up when there is new mail, or a notification on your phone.
+The **Ablago** integration shows the counters of one person in [Ablago](https://github.com/motom001/dms) in [Home Assistant](https://www.home-assistant.io/): **new mail, to do and overdue**. Use them for dashboards and automations, for example a lamp that lights up when there is new mail, or a notification on your phone. People who manage Ablago can also add the device **"Ablago · System"**: updates for Ablago and its packages, the backup state and the warnings of the workbench.
 
 It talks to Ablago through the library [`ablago`](https://pypi.org/project/ablago/) (source in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) and is installed from the Home Assistant Marketplace (up to 2026.10 through [HACS](https://hacs.xyz/)). Home Assistant no longer accepts new integrations into its core; the Marketplace is the way for custom integrations.
 
@@ -41,7 +41,7 @@ Home Assistant fetches the library `ablago` from PyPI on the first start.
 
 ## Set up
 
-1. In Ablago: **My account → Security → API keys**, create a key of the level **"counters only"**. It can only read the counters.
+1. In Ablago: **My account → Connections → API keys**, create a key of the level **"counters only"**. It can only read the counters.
 2. In Home Assistant: **Settings → Devices & services → Add integration → Ablago**.
 3. Enter the **address** (as in the browser, e.g. `https://ablago.example.org`) and the **API key**. Leave "Verify certificate" on, except for a self-signed certificate in your home network.
 4. Rename the new device after the person, e.g. "Ablago · Lena", and let Home Assistant rename the entity IDs as well. The key does not tell whom it belongs to, so the device is first named after the address.
@@ -71,13 +71,56 @@ actions:
         {{ states('sensor.ablago_lena_new_mail') }} new mail waiting.
 ```
 
+## Ablago · System: updates, backup and warnings
+
+People who manage Ablago can add a second device **"Ablago · System"** (Ablago 0.349 and newer). It needs its own key of the level **"system status"** and shows:
+
+| Entity | Type | Meaning |
+| --- | --- | --- |
+| Ablago | Update | Installed version of Ablago and the newest on GitHub, with a link to the release notes |
+| Package … | Update | For each installed package its version and the newest in the package catalog |
+| Backup | Sensor (enum) | `ok`, `too_old`, `failed` or `none` |
+| Last successful backup | Sensor (timestamp) | When the last backup succeeded |
+| Critical messages | Sensor | Number of critical messages in the workbench; attribute `codes` lists them |
+| Warnings | Sensor | Number of warnings; attribute `codes` |
+| Notes | Sensor (diagnostic, disabled) | Number of notes; attribute `codes` |
+| Connectivity | Binary sensor (diagnostic) | As on a person's device |
+
+**What the key reads:** only versions, states and codes such as `sicherung.alt` or `mail` – no names, no addresses, no content. It reaches nothing else in Ablago, not even the mail of the person who created it. What the person manages is checked on every request: someone who only manages "Packages" gets no backup and no warnings from other areas; if they no longer manage anything, Home Assistant asks for re-authentication.
+
+**Updates are display only:** nothing can be installed from Home Assistant. Update Ablago as usual (e.g. a new Docker image) and packages in the workbench under **Packages**. Home Assistant itself checks for newer versions, at most **once a day**: on GitHub (`api.github.com`, Ablago's latest release) and in the package catalog a package came from. Ablago itself connects nowhere for this.
+
+**Set up:**
+
+1. In Ablago: **My account → Connections → API keys**, create a key of the level **"system status"**. Only people who manage Ablago can choose it, and Ablago asks for the password once more.
+2. In Home Assistant, as above, **Add integration → Ablago** with the address and this key. The integration detects the level and creates the device "Ablago · System".
+
+The device asks every **5 minutes**; if nothing changed, Ablago answers with `304`.
+
+**Example – message when the backup fails:**
+
+```yaml
+alias: Ablago backup failed
+triggers:
+  - trigger: state
+    entity_id: sensor.ablago_system_backup
+    to: failed
+actions:
+  - action: notify.mobile_app_lenas_phone
+    data:
+      title: Ablago
+      message: >
+        The backup failed. Last successful one:
+        {{ states('sensor.ablago_system_last_successful_backup') }}
+```
+
 ## Updates
 
-The integration asks **once a minute**. If nothing changed, Ablago answers with `304` and no body, which costs next to nothing. New mail shows up within a minute.
+A person's device asks **once a minute**. If nothing changed, Ablago answers with `304` and no body, which costs next to nothing. New mail shows up within a minute.
 
 ## Remove
 
-**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Security → API keys**. Then in the Marketplace (or HACS) **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
+**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Connections → API keys**. For "Ablago · System" revoke its "system status" key the same way. Then in the Marketplace (or HACS) **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
 
 ## Development
 

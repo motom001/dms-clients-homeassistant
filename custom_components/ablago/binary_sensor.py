@@ -30,12 +30,11 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the binary sensors."""
-    async_add_entities(
-        [
-            AblagoNewMailBinarySensor(entry.runtime_data.counters, NEW_MAIL),
-            AblagoConnectivityBinarySensor(entry.runtime_data.health, CONNECTIVITY),
-        ]
-    )
+    data = entry.runtime_data
+    if data.counters is not None:
+        async_add_entities([AblagoNewMailBinarySensor(data.counters, NEW_MAIL)])
+    version = data.system.data.version if data.system is not None else None
+    async_add_entities([AblagoConnectivityBinarySensor(data.health, CONNECTIVITY, sw_version=version)])
 
 
 class AblagoNewMailBinarySensor(AblagoEntity[AblagoCounterCoordinator], BinarySensorEntity):

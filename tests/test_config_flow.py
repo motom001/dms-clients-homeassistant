@@ -9,7 +9,7 @@ from ablago import AblagoAuthError, AblagoConnectionError, AblagoError, AblagoSS
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ablago.const import DOMAIN
+from custom_components.ablago.const import CONF_KIND, DOMAIN, KIND_PERSON
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
@@ -50,7 +50,7 @@ async def test_user_flow(hass: HomeAssistant, mock_client: MagicMock, mock_setup
     result = await hass.config_entries.flow.async_configure(flow_id, {**USER_INPUT, CONF_URL: f"  {URL}/ "})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "ablago.example.org"
-    assert result["data"] == USER_INPUT
+    assert result["data"] == {**USER_INPUT, CONF_KIND: KIND_PERSON}
     mock_client.zaehler.assert_awaited_once()
     assert len(mock_setup_entry.mock_calls) == 1
 
@@ -166,7 +166,7 @@ async def test_reconfigure_flow(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], neu)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
-    assert mock_config_entry.data == neu
+    assert mock_config_entry.data == {**neu, CONF_KIND: KIND_PERSON}
 
 
 @pytest.mark.parametrize(("side_effect", "errors"), ERRORS)

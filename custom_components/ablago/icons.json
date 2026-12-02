@@ -20,6 +20,21 @@
       },
       "last_change": {
         "default": "mdi:clock-outline"
+      },
+      "backup": {
+        "default": "mdi:backup-restore"
+      },
+      "last_backup": {
+        "default": "mdi:cloud-check-outline"
+      },
+      "critical": {
+        "default": "mdi:alert-octagon-outline"
+      },
+      "warnings": {
+        "default": "mdi:alert-outline"
+      },
+      "notes": {
+        "default": "mdi:information-outline"
       }
     }
   }

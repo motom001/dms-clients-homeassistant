@@ -6,11 +6,11 @@ from collections.abc import Generator
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from ablago import Gesundheit, Zaehlerstand
+from ablago import Betriebszustand, Gesundheit, Paketstand, Sicherungsstand, Warnung, Zaehlerstand
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ablago.const import DOMAIN
+from custom_components.ablago.const import CONF_KIND, DOMAIN, KIND_SYSTEM, SYSTEM_TITLE
 from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant
 
@@ -27,6 +27,27 @@ STAND = Zaehlerstand(
 )
 GESUND = Gesundheit(ok=True, zustand="laeuft", seit=None)
 
+SYSTEM_KEY = "dms_betrieb_markus"
+CATALOG = "https://katalog.example.org/katalog.json"
+BETRIEB = Betriebszustand(
+    version="0.349.0",
+    pakete=(
+        Paketstand("rechnungen", "Rechnungen", "1.4.0", CATALOG),
+        Paketstand("vertraege", "Verträge", "2.0.0", CATALOG),
+        Paketstand("eigenes", "Eigenes", "0.1.0", None),
+    ),
+    sicherung=Sicherungsstand("ok", datetime(2026, 12, 2, 3, 0, 12, tzinfo=UTC)),
+    kritisch=1,
+    warnungen=2,
+    hinweise=1,
+    codes=(
+        Warnung("sicherung.extern-fehler", "kritisch", 1),
+        Warnung("mail", "warnung", 1),
+        Warnung("postfach.anmelden", "warnung", 1),
+        Warnung("beispielablage", "hinweis", 1),
+    ),
+)
+
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
@@ -41,6 +62,7 @@ def mock_client() -> Generator[MagicMock]:
         client.adresse = URL
         client.zaehler = AsyncMock(return_value=STAND)
         client.gesundheit = AsyncMock(return_value=GESUND)
+        client.betriebszustand = AsyncMock(return_value=BETRIEB)
         yield client
 
 
@@ -64,3 +86,14 @@ async def init_integration(
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     return mock_config_entry
+
+
+@pytest.fixture
+def mock_system_entry() -> MockConfigEntry:
+    """A config entry for the device "Ablago · System"."""
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title=SYSTEM_TITLE,
+        data={**USER_INPUT, CONF_API_KEY: SYSTEM_KEY, CONF_KIND: KIND_SYSTEM},
+        entry_id="01KABLAGOSYSTEM00000000000",
+    )
