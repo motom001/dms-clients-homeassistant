@@ -88,7 +88,7 @@ Für Personen, die Ablago verwalten, gibt es ein zweites Gerät **„Ablago · S
 
 **Was der Schlüssel liest:** nur Versionen, Zustände und Codes wie `sicherung.alt` oder `mail` – keine Namen, keine Adressen, keine Inhalte. Er erreicht in Ablago nichts anderes, auch nicht die Post der Person, die ihn angelegt hat. Was die Person verwaltet, gilt bei jeder Abfrage neu: Wer nur „Pakete“ verwaltet, bekommt keine Sicherung und keine Warnungen aus anderen Bereichen; verwaltet sie nichts mehr, meldet Home Assistant „Erneute Authentifizierung erforderlich“.
 
-**Updates nur zum Anzeigen:** Installieren lässt sich aus Home Assistant nichts. Ablago aktualisierst du wie gewohnt (z. B. neues Docker-Image), Pakete in der Werkbank unter **Pakete**. Ob es Neueres gibt, fragt Home Assistant selbst nach, höchstens **einmal am Tag**: bei GitHub (`api.github.com`, letztes Release von Ablago) und im Paketkatalog, aus dem ein Paket stammt. Ablago selbst verbindet sich dafür nirgends hin.
+**Updates nur zum Anzeigen:** Installieren lässt sich aus Home Assistant nichts. Ablago aktualisierst du wie gewohnt (z. B. neues Docker-Image), Pakete in der Werkbank unter **Pakete**. Ob es Neueres gibt, fragt Home Assistant selbst nach, höchstens **einmal am Tag**: bei GitHub (`api.github.com`, letztes Release von Ablago) und im Paketkatalog, aus dem ein Paket stammt. Kataloge ruft sie nur über `https://` ab (auch nach einer Weiterleitung) und liest höchstens 10 MB. Ablago selbst verbindet sich dafür nirgends hin.
 
 **Einrichten:**
 

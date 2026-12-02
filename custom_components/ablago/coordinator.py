@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+import json
 from typing import Any, override
+from urllib.parse import urljoin, urlsplit
 
 from ablago import (
     AblagoAuthError,
@@ -40,6 +42,9 @@ type AblagoConfigEntry = ConfigEntry[AblagoData]
 # Release notes in Home Assistant show at most 255 characters as summary.
 SUMMARY_MAX = 255
 RELEASE_TIMEOUT = aiohttp.ClientTimeout(total=30)
+# Like Ablago itself for catalogs: at most 10 MB, and only a few redirects.
+RELEASE_MAX_BYTES = 10 * 1024 * 1024
+RELEASE_MAX_REDIRECTS = 3
 
 
 @dataclass
@@ -208,8 +213,29 @@ def release_from_catalog(catalog: dict[str, Any], package_id: str) -> Release | 
         {},
     )
     changelog = details.get("changelog")
-    url = changelog if isinstance(changelog, str) and changelog.startswith(("https://", "http://")) else None
-    return Release(version=version, url=url, summary=None if url else _summary(changelog))
+    if isinstance(changelog, str) and changelog.startswith(("https://", "http://")):
+        # A link only over https; an http link is neither shown nor turned into a summary.
+        return Release(version=version, url=changelog if is_https(changelog) else None)
+    return Release(version=version, summary=_summary(changelog))
+
+
+def is_https(url: object) -> bool:
+    """Only https addresses with a host and without user and password in them are fetched or shown as a link."""
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    return parts.scheme == "https" and bool(parts.hostname) and parts.username is None and parts.password is None
+
+
+def host(url: str) -> str:
+    """Only the host of an address, for the log: a catalog address may carry an access token."""
+    try:
+        return urlsplit(url).hostname or "?"
+    except ValueError:
+        return "?"
 
 
 class AblagoReleaseCoordinator(DataUpdateCoordinator[Releases]):
@@ -234,18 +260,35 @@ class AblagoReleaseCoordinator(DataUpdateCoordinator[Releases]):
         self.session = async_get_clientsession(hass)
 
     async def _json(self, url: str) -> Any:
-        async with self.session.get(
-            url, headers={"Accept": "application/json"}, timeout=RELEASE_TIMEOUT, allow_redirects=True
-        ) as response:
-            response.raise_for_status()
-            return await response.json(content_type=None)
+        """Fetch JSON over https only, also after a redirect, and at most ``RELEASE_MAX_BYTES``.
+
+        The catalog addresses come from Ablago; a plain-http connection to Ablago or a hostile catalog must not make
+        Home Assistant fetch arbitrary addresses (e.g. in the home network) or read an endless answer.
+        """
+        for _ in range(RELEASE_MAX_REDIRECTS + 1):
+            if not is_https(url):
+                raise ValueError("only https addresses are fetched")
+            async with self.session.get(
+                url, headers={"Accept": "application/json"}, timeout=RELEASE_TIMEOUT, allow_redirects=False
+            ) as response:
+                if response.status in (301, 302, 303, 307, 308) and (location := response.headers.get("Location")):
+                    url = urljoin(url, location)
+                    continue
+                response.raise_for_status()
+                body = bytearray()
+                async for chunk in response.content.iter_chunked(64 * 1024):
+                    body += chunk
+                    if len(body) > RELEASE_MAX_BYTES:
+                        raise ValueError("answer too large")
+                return json.loads(body)
+        raise ValueError("too many redirects")
 
     async def _ablago(self) -> Release | None:
         data = await self._json(GITHUB_LATEST_RELEASE)
         if not isinstance(data, dict) or (version := _version(data.get("tag_name"))) is None:
             return None
         url = data.get("html_url")
-        return Release(version=version, url=url if isinstance(url, str) else None, summary=_summary(data.get("name")))
+        return Release(version=version, url=url if is_https(url) else None, summary=_summary(data.get("name")))
 
     @override
     async def _async_update_data(self) -> Releases:
@@ -257,11 +300,11 @@ class AblagoReleaseCoordinator(DataUpdateCoordinator[Releases]):
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             LOGGER.debug("GitHub did not tell the newest version of Ablago: %s", err)
         packages = (self.system.data.pakete if self.system.data else None) or ()
-        catalogs = sorted({p.katalog for p in packages if p.katalog})
+        catalogs = sorted({p.katalog for p in packages if p.katalog and is_https(p.katalog)})
         results = await asyncio.gather(*(self._json(url) for url in catalogs), return_exceptions=True)
         for url, catalog in zip(catalogs, results, strict=True):
             if not isinstance(catalog, dict):
-                LOGGER.debug("Package catalog %s did not answer: %s", url, catalog)
+                LOGGER.debug("Package catalog on %s did not answer: %s", host(url), type(catalog).__name__)
                 continue
             for package in packages:
                 if package.katalog == url and (release := release_from_catalog(catalog, package.id)):
