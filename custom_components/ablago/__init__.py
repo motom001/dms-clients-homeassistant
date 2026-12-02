@@ -57,8 +57,6 @@ def _follow_system(
     @callback
     def follow() -> None:
         nonlocal known, version
-        if system.data is None:
-            return
         now = {p.id for p in system.data.pakete or ()}
         if now - known:
             hass.async_create_task(releases.async_request_refresh())

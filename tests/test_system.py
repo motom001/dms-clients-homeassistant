@@ -6,7 +6,7 @@ from collections.abc import Generator
 import dataclasses
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from ablago import AblagoAuthError, Paketstand
+from ablago import AblagoAuthError, Betriebszustand, Paketstand
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -21,7 +21,7 @@ from custom_components.ablago.const import (
     SYSTEM_TITLE,
     UPDATE_INTERVAL_SYSTEM,
 )
-from custom_components.ablago.coordinator import release_from_catalog
+from custom_components.ablago.coordinator import RELEASE_MAX_BYTES, host, is_https, release_from_catalog
 from custom_components.ablago.diagnostics import async_get_config_entry_diagnostics
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_API_KEY, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
@@ -272,3 +272,103 @@ def test_release_from_catalog() -> None:
     }
     assert release_from_catalog(link, "a").url == "https://x.example.org"
     assert release_from_catalog(link, "a").summary is None
+    unverschluesselt = {
+        "pakete": [
+            {"id": "a", "aktuell": "1.0.0", "versionen": [{"version": "1.0.0", "changelog": "http://x.example.org"}]}
+        ]
+    }
+    assert release_from_catalog(unverschluesselt, "a").url is None
+    assert release_from_catalog(unverschluesselt, "a").summary is None
+
+
+def test_is_https_and_host() -> None:
+    """Only https with a host and without user and password; the log only names the host."""
+    assert is_https("https://katalog.example.org/k.json?token=geheim")
+    assert not is_https("http://katalog.example.org/k.json")
+    assert not is_https("https://lena:geheim@katalog.example.org/k.json")
+    assert not is_https("file:///etc/passwd")
+    assert not is_https("https:///k.json")
+    assert not is_https(None)
+    assert host("https://katalog.example.org/k.json?token=geheim") == "katalog.example.org"
+
+
+def _mit_katalog(katalog: str) -> Betriebszustand:
+    return dataclasses.replace(
+        BETRIEB,
+        pakete=tuple(dataclasses.replace(p, katalog=katalog if p.katalog else None) for p in BETRIEB.pakete or ()),
+    )
+
+
+async def test_catalog_only_over_https(
+    hass: HomeAssistant, mock_client: MagicMock, mock_system_entry: MockConfigEntry, web: AiohttpClientMocker
+) -> None:
+    """A catalog address over http (e.g. from a plain-http connection to Ablago) is not fetched."""
+    mock_client.betriebszustand.return_value = _mit_katalog("http://192.0.2.10/katalog.json")
+    await _setup(hass, mock_system_entry)
+    assert [str(c[1]) for c in web.mock_calls] == [GITHUB_LATEST_RELEASE]
+    assert hass.states.get(_entity(hass, mock_system_entry, "update:package_rechnungen")).state == STATE_OFF
+
+
+async def test_catalog_redirect_only_to_https(
+    hass: HomeAssistant, mock_client: MagicMock, mock_system_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A redirect from the catalog to http (e.g. into the home network) is not followed."""
+    aioclient_mock.get(GITHUB_LATEST_RELEASE, json=GITHUB)
+    aioclient_mock.get(CATALOG, status=302, headers={"Location": "http://192.0.2.10/katalog.json"})
+    aioclient_mock.get("http://192.0.2.10/katalog.json", json=KATALOG)
+    await _setup(hass, mock_system_entry)
+    assert "http://192.0.2.10/katalog.json" not in [str(c[1]) for c in aioclient_mock.mock_calls]
+    assert hass.states.get(_entity(hass, mock_system_entry, "update:package_rechnungen")).state == STATE_OFF
+
+
+async def test_catalog_redirect_to_https(
+    hass: HomeAssistant, mock_client: MagicMock, mock_system_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A redirect to another https address is followed."""
+    neu = "https://neu.example.org/katalog.json"
+    aioclient_mock.get(GITHUB_LATEST_RELEASE, json=GITHUB)
+    aioclient_mock.get(CATALOG, status=301, headers={"Location": neu})
+    aioclient_mock.get(neu, json=KATALOG)
+    await _setup(hass, mock_system_entry)
+    assert hass.states.get(_entity(hass, mock_system_entry, "update:package_rechnungen")).state == STATE_ON
+
+
+async def test_catalog_too_large(
+    hass: HomeAssistant, mock_client: MagicMock, mock_system_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """An answer over 10 MB is not read to the end."""
+    aioclient_mock.get(GITHUB_LATEST_RELEASE, json=GITHUB)
+    aioclient_mock.get(CATALOG, content=b" " * (RELEASE_MAX_BYTES + 1))
+    await _setup(hass, mock_system_entry)
+    assert mock_system_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(_entity(hass, mock_system_entry, "update:package_rechnungen")).state == STATE_OFF
+
+
+async def test_reauth_system_wrong_key(
+    hass: HomeAssistant, mock_client: MagicMock, mock_system_entry: MockConfigEntry, no_setup: AsyncMock
+) -> None:
+    """A key Ablago does not know stays "invalid key", not "system key needed"."""
+    mock_system_entry.add_to_hass(hass)
+    result = await mock_system_entry.start_reauth_flow(hass)
+    mock_client.betriebszustand.side_effect = AblagoAuthError("unbekannt", status=401)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_API_KEY: "dms_falsch"})
+    assert result["errors"] == {CONF_API_KEY: "invalid_api_key"}
+
+
+def test_release_without_version() -> None:
+    """A catalog or a release without a version tells nothing."""
+    assert release_from_catalog({"pakete": [{"id": "a", "aktuell": " "}]}, "a") is None
+    assert not is_https("https://[::1")
+    assert host("https://[::1") == "?"
+
+
+async def test_catalog_redirect_loop(
+    hass: HomeAssistant, mock_client: MagicMock, mock_system_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Redirects are followed only a few times."""
+    aioclient_mock.get(GITHUB_LATEST_RELEASE, json={"tag_name": ""})
+    aioclient_mock.get(CATALOG, status=302, headers={"Location": CATALOG})
+    await _setup(hass, mock_system_entry)
+    assert sum(str(c[1]) == CATALOG for c in aioclient_mock.mock_calls) == 4
+    assert hass.states.get(_entity(hass, mock_system_entry, "update:ablago_update")).state == STATE_OFF
+    assert hass.states.get(_entity(hass, mock_system_entry, "update:package_rechnungen")).state == STATE_OFF

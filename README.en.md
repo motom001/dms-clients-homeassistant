@@ -88,7 +88,7 @@ People who manage Ablago can add a second device **"Ablago · System"** (Ablago 
 
 **What the key reads:** only versions, states and codes such as `sicherung.alt` or `mail` – no names, no addresses, no content. It reaches nothing else in Ablago, not even the mail of the person who created it. What the person manages is checked on every request: someone who only manages "Packages" gets no backup and no warnings from other areas; if they no longer manage anything, Home Assistant asks for re-authentication.
 
-**Updates are display only:** nothing can be installed from Home Assistant. Update Ablago as usual (e.g. a new Docker image) and packages in the workbench under **Packages**. Home Assistant itself checks for newer versions, at most **once a day**: on GitHub (`api.github.com`, Ablago's latest release) and in the package catalog a package came from. Ablago itself connects nowhere for this.
+**Updates are display only:** nothing can be installed from Home Assistant. Update Ablago as usual (e.g. a new Docker image) and packages in the workbench under **Packages**. Home Assistant itself checks for newer versions, at most **once a day**: on GitHub (`api.github.com`, Ablago's latest release) and in the package catalog a package came from. Catalogs are fetched over `https://` only (also after a redirect), and at most 10 MB are read. Ablago itself connects nowhere for this.
 
 **Set up:**
 
