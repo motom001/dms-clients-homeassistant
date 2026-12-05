@@ -3,7 +3,7 @@
 # Agreement zu (Text: dms-grundlagen/mitmachen/cla.md, abgeleitet vom Apache ICLA). Dazu schreibt er einen festen Satz
 # als Kommentar in den Pull Request. Die Zustimmung gilt für alle Ablago-Repositories: Jedes Repository speichert die
 # bei ihm abgegebenen Zustimmungen im Zweig `cla-unterschriften`, und dieser Workflow liest die Zweige aller Repositories.
-# Ausgenommen sind der Maintainer und Bots (Dependabot, GitHub Actions …).
+# Ausgenommen sind der Maintainer (per Konto-ID) und eine feste Liste von Bots (Dependabot, GitHub Actions).
 #
 # Warum eigenes Skript statt „CLA Assistant Lite“: Die Action ist seit März 2026 archiviert und läuft noch auf Node 20.
 # Hier steckt nur actions/github-script drin, kein fremder Dienst.
@@ -52,7 +52,9 @@ jobs:
             const DATEI = 'unterschriften.json';
             const BESITZER = 'motom001';
             const REPOS = ['dms', 'dms-registry', 'dms-clients', 'dms-appstore', 'dms-website', 'dms-clients-homeassistant', 'dms-grundlagen'];
-            const AUSNAHMEN = ['motom001'];
+            const AUSNAHMEN_ID = [9497035]; // motom001 (Maintainer), über die feste Konto-ID statt den Login
+            const BOTS = ['dependabot[bot]', 'github-actions[bot]'];
+            const KOMMENTAR_BOT = 'github-actions[bot]';
             const SATZ_DE = 'Ich habe das CLA gelesen und stimme ihm zu.';
             const SATZ_EN = 'I have read the CLA Document and I hereby sign the CLA';
             const MARKE = '<!-- cla-pruefung -->';
@@ -71,11 +73,11 @@ jobs:
             }
 
             // Beteiligte: Ersteller des Pull Requests und die Autoren aller Commits (Co-Authored-By zählt nicht).
-            const istAusgenommen = (u) => u.type === 'Bot' || u.login.endsWith('[bot]') || AUSNAHMEN.includes(u.login);
-            const beteiligte = new Map(); // login -> id
+            const istAusgenommen = (u) => AUSNAHMEN_ID.includes(u.id) || (u.type === 'Bot' && BOTS.includes(u.login));
+            const beteiligte = new Map(); // id -> login
             const ohneKonto = [];
             const nimm = (u) => {
-              if (u && !istAusgenommen(u)) beteiligte.set(u.login, u.id);
+              if (u && !istAusgenommen(u)) beteiligte.set(u.id, u.login);
             };
             nimm(pr.user);
             const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: nummer, per_page: 100 });
@@ -98,24 +100,24 @@ jobs:
             const zugestimmt = new Set();
             for (const r of REPOS) for (const z of (await lies(r)).liste) zugestimmt.add(z.id);
 
-            // Neue Zustimmung per Kommentar speichern.
-            if (context.eventName === 'issue_comment') {
-              const k = context.payload.comment;
+            // Zustimmungen aus den Kommentaren speichern. Bei jedem Lauf werden ALLE Kommentare des Pull Requests
+            // durchsucht, nicht nur der auslösende: concurrency kann einen wartenden Lauf verwerfen, wenn kurz danach ein
+            // weiterer Kommentar oder Push kommt – die Zustimmung ginge sonst verloren.
+            const kommentare = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: nummer, per_page: 100 });
+            for (const k of kommentare) {
               const wer = k.user;
-              if (SAETZE.includes(normal(k.body)) && beteiligte.has(wer.login) && !zugestimmt.has(wer.id)) {
-                const eintrag = {
-                  login: wer.login,
-                  id: wer.id,
-                  fassung: FASSUNG,
-                  datum: k.created_at,
-                  repository: `${owner}/${repo}`,
-                  pull_request: nummer,
-                  kommentar: k.html_url,
-                };
-                await speichere(eintrag);
-                zugestimmt.add(wer.id);
-                core.notice(`${wer.login} hat dem CLA zugestimmt.`);
-              }
+              if (!wer || !beteiligte.has(wer.id) || zugestimmt.has(wer.id) || !SAETZE.includes(normal(k.body))) continue;
+              await speichere({
+                login: wer.login,
+                id: wer.id,
+                fassung: FASSUNG,
+                datum: k.created_at,
+                repository: `${owner}/${repo}`,
+                pull_request: nummer,
+                kommentar: k.html_url,
+              });
+              zugestimmt.add(wer.id);
+              core.notice(`${wer.login} hat dem CLA zugestimmt.`);
             }
 
             async function speichere(eintrag) {
@@ -163,7 +165,7 @@ jobs:
             }
 
             // Ergebnis: Status am letzten Commit, Hinweis-Kommentar anlegen oder aktualisieren.
-            const offen = [...beteiligte.entries()].filter(([, id]) => !zugestimmt.has(id)).map(([login]) => login);
+            const offen = [...beteiligte.entries()].filter(([id]) => !zugestimmt.has(id)).map(([, login]) => login);
             const fertig = offen.length === 0 && ohneKonto.length === 0;
             await github.rest.repos.createCommitStatus({
               owner, repo, sha: pr.head.sha, context: 'CLA', target_url: DOKUMENT,
@@ -171,8 +173,7 @@ jobs:
               description: fertig ? 'Alle haben dem CLA zugestimmt' : 'Zustimmung zum CLA fehlt',
             });
 
-            const kommentare = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: nummer, per_page: 100 });
-            const alt = kommentare.find((k) => k.user.type === 'Bot' && k.body.includes(MARKE));
+            const alt = kommentare.find((k) => k.user?.login === KOMMENTAR_BOT && k.body.includes(MARKE));
             let text;
             if (fertig) {
               if (!alt) return; // Nie gefragt (z. B. Maintainer, Bots oder schon zugestimmt): kein Kommentar nötig.
