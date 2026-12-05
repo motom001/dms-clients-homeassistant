@@ -133,3 +133,7 @@ pytest -q -p no:sugar --cov=custom_components.ablago --cov-fail-under=100
 Against a real Ablago: `ABLAGO_URL=… ABLAGO_SCHLUESSEL=… pytest -m ablago`. In CI, the image `dms-komplett` starts for this in the version from `ABLAGO_VERSION`; Home Assistant's `hassfest` check and the Marketplace check (`hacs/action`) run as well.
 
 Code, comments and `strings.json` are in English, as Home Assistant requires for integrations. `translations/en.json` is a copy of `strings.json`, `translations/de.json` the German version; a test keeps the three in line. The status of Home Assistant's [quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/) is kept in `custom_components/ablago/quality_scale.yaml`.
+
+## Contributing
+
+Issues and pull requests are welcome. Anyone opening their first pull request agrees once to our [Contributor License Agreement (CLA)](https://github.com/motom001/dms-grundlagen/blob/main/mitmachen/cla.md); a bot asks for it in the pull request.

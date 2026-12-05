@@ -1,0 +1,210 @@
+# Zustimmung zum CLA beim ersten Pull Request.
+# Wer zum ersten Mal einen Pull Request in einem Ablago-Repository einreicht, stimmt einmalig dem Contributor License
+# Agreement zu (Text: dms-grundlagen/mitmachen/cla.md, abgeleitet vom Apache ICLA). Dazu schreibt er einen festen Satz
+# als Kommentar in den Pull Request. Die Zustimmung gilt für alle Ablago-Repositories: Jedes Repository speichert die
+# bei ihm abgegebenen Zustimmungen im Zweig `cla-unterschriften`, und dieser Workflow liest die Zweige aller Repositories.
+# Ausgenommen sind der Maintainer und Bots (Dependabot, GitHub Actions …).
+#
+# Warum eigenes Skript statt „CLA Assistant Lite“: Die Action ist seit März 2026 archiviert und läuft noch auf Node 20.
+# Hier steckt nur actions/github-script drin, kein fremder Dienst.
+#
+# Sicherheit (pull_request_target und issue_comment laufen mit Schreibrechten im Ziel-Repository, auch bei Forks):
+# - Es wird NIE Code aus dem Pull Request ausgecheckt oder ausgeführt. Gelesen werden nur Metadaten über die API
+#   (Autor des Pull Requests, Autoren der Commits).
+# - Texte aus Pull Request oder Kommentar kommen nie in ${{ }}-Ausdrücke innerhalb des Skripts; das Skript liest sie
+#   als Daten aus context.payload.
+# - Geschrieben wird nur die Datei unterschriften.json im Zweig cla-unterschriften, ein Kommentar und ein Commit-Status.
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  cla:
+    # Bei Kommentaren nur, wenn es um das CLA geht (Zustimmungssatz) oder jemand „recheck“ schreibt.
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request && (contains(github.event.comment.body, 'CLA') || github.event.comment.body == 'recheck'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Zustimmung im Zweig cla-unterschriften speichern
+      issues: write # Hinweis-Kommentar (Kommentare an Pull Requests laufen über die Issues-API)
+      pull-requests: read # Commits des Pull Requests lesen
+      statuses: write # Status „CLA“ am letzten Commit des Pull Requests
+    steps:
+      - name: Zustimmung prüfen
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const DOKUMENT = 'https://github.com/motom001/dms-grundlagen/blob/main/mitmachen/cla.md';
+            const FASSUNG = 'Ablago ICLA 1.0';
+            const ZWEIG = 'cla-unterschriften';
+            const DATEI = 'unterschriften.json';
+            const BESITZER = 'motom001';
+            const REPOS = ['dms', 'dms-registry', 'dms-clients', 'dms-appstore', 'dms-website', 'dms-clients-homeassistant', 'dms-grundlagen'];
+            const AUSNAHMEN = ['motom001'];
+            const SATZ_DE = 'Ich habe das CLA gelesen und stimme ihm zu.';
+            const SATZ_EN = 'I have read the CLA Document and I hereby sign the CLA';
+            const MARKE = '<!-- cla-pruefung -->';
+            const { owner, repo } = context.repo;
+
+            // Satz vergleichen ohne Groß-/Kleinschreibung, doppelte Leerzeichen und Punkt am Ende.
+            const normal = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
+            const SAETZE = [normal(SATZ_DE), normal(SATZ_EN)];
+
+            // Pull Request holen (beim Kommentar steht nur die Nummer im Ereignis).
+            const nummer = context.eventName === 'pull_request_target' ? context.payload.pull_request.number : context.payload.issue.number;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: nummer });
+            if (pr.state !== 'open') {
+              core.info('Pull Request ist geschlossen, nichts zu tun.');
+              return;
+            }
+
+            // Beteiligte: Ersteller des Pull Requests und die Autoren aller Commits (Co-Authored-By zählt nicht).
+            const istAusgenommen = (u) => u.type === 'Bot' || u.login.endsWith('[bot]') || AUSNAHMEN.includes(u.login);
+            const beteiligte = new Map(); // login -> id
+            const ohneKonto = [];
+            const nimm = (u) => {
+              if (u && !istAusgenommen(u)) beteiligte.set(u.login, u.id);
+            };
+            nimm(pr.user);
+            const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: nummer, per_page: 100 });
+            for (const c of commits) {
+              if (c.author) nimm(c.author);
+              else ohneKonto.push(c.sha.slice(0, 7));
+            }
+
+            // Zustimmungen aus allen Ablago-Repositories lesen (alle öffentlich, Lesen reicht).
+            async function lies(r) {
+              try {
+                const { data } = await github.rest.repos.getContent({ owner: BESITZER, repo: r, path: DATEI, ref: ZWEIG });
+                return { liste: JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')), sha: data.sha };
+              } catch (e) {
+                if (e.status === 404) return { liste: [], sha: null };
+                core.warning(`Zustimmungen aus ${r} nicht lesbar (${e.status ?? e.message})`);
+                return { liste: [], sha: null };
+              }
+            }
+            const zugestimmt = new Set();
+            for (const r of REPOS) for (const z of (await lies(r)).liste) zugestimmt.add(z.id);
+
+            // Neue Zustimmung per Kommentar speichern.
+            if (context.eventName === 'issue_comment') {
+              const k = context.payload.comment;
+              const wer = k.user;
+              if (SAETZE.includes(normal(k.body)) && beteiligte.has(wer.login) && !zugestimmt.has(wer.id)) {
+                const eintrag = {
+                  login: wer.login,
+                  id: wer.id,
+                  fassung: FASSUNG,
+                  datum: k.created_at,
+                  repository: `${owner}/${repo}`,
+                  pull_request: nummer,
+                  kommentar: k.html_url,
+                };
+                await speichere(eintrag);
+                zugestimmt.add(wer.id);
+                core.notice(`${wer.login} hat dem CLA zugestimmt.`);
+              }
+            }
+
+            async function speichere(eintrag) {
+              for (let versuch = 1; versuch <= 4; versuch++) {
+                const { liste, sha } = await lies(repo);
+                liste.push(eintrag);
+                const inhalt = JSON.stringify(liste, null, 2) + '\n';
+                const nachricht = `CLA: Zustimmung von ${eintrag.login} (#${eintrag.pull_request})`;
+                try {
+                  if (sha) {
+                    await github.rest.repos.createOrUpdateFileContents({
+                      owner, repo, branch: ZWEIG, path: DATEI, sha, message: nachricht,
+                      content: Buffer.from(inhalt).toString('base64'),
+                    });
+                  } else {
+                    await legeZweigAn(inhalt, nachricht);
+                  }
+                  return;
+                } catch (e) {
+                  // 409/422: Jemand anderes hat gleichzeitig gespeichert oder den Zweig angelegt – neu lesen und wiederholen.
+                  if (![409, 422].includes(e.status) || versuch === 4) throw e;
+                  await new Promise((weiter) => setTimeout(weiter, 1000 * versuch));
+                }
+              }
+            }
+
+            // Zweig cla-unterschriften ohne Vorgänger anlegen, damit er nichts aus main enthält.
+            async function legeZweigAn(inhalt, nachricht) {
+              const liesmich = [
+                '# Zustimmungen zum CLA',
+                '',
+                `Dieser Zweig enthält nur die Zustimmungen zum [Contributor License Agreement](${DOKUMENT}).`,
+                'Er wird vom Workflow `.github/workflows/cla.yml` gepflegt. Bitte nicht von Hand ändern.',
+                '',
+              ].join('\n');
+              const { data: baum } = await github.rest.git.createTree({
+                owner, repo,
+                tree: [
+                  { path: 'README.md', mode: '100644', type: 'blob', content: liesmich },
+                  { path: DATEI, mode: '100644', type: 'blob', content: inhalt },
+                ],
+              });
+              const { data: commit } = await github.rest.git.createCommit({ owner, repo, message: nachricht, tree: baum.sha, parents: [] });
+              await github.rest.git.createRef({ owner, repo, ref: `refs/heads/${ZWEIG}`, sha: commit.sha });
+            }
+
+            // Ergebnis: Status am letzten Commit, Hinweis-Kommentar anlegen oder aktualisieren.
+            const offen = [...beteiligte.entries()].filter(([, id]) => !zugestimmt.has(id)).map(([login]) => login);
+            const fertig = offen.length === 0 && ohneKonto.length === 0;
+            await github.rest.repos.createCommitStatus({
+              owner, repo, sha: pr.head.sha, context: 'CLA', target_url: DOKUMENT,
+              state: fertig ? 'success' : 'failure',
+              description: fertig ? 'Alle haben dem CLA zugestimmt' : 'Zustimmung zum CLA fehlt',
+            });
+
+            const kommentare = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: nummer, per_page: 100 });
+            const alt = kommentare.find((k) => k.user.type === 'Bot' && k.body.includes(MARKE));
+            let text;
+            if (fertig) {
+              if (!alt) return; // Nie gefragt (z. B. Maintainer, Bots oder schon zugestimmt): kein Kommentar nötig.
+              text = `${MARKE}\n**CLA:** Danke, alle haben zugestimmt. · Thanks, everyone has signed the CLA.`;
+            } else {
+              const zeilen = [
+                MARKE,
+                '**Zustimmung zum CLA · CLA agreement**',
+                '',
+                `Danke für deinen Beitrag! Bevor wir ihn übernehmen, stimmst du einmalig dem [Contributor License Agreement (CLA)](${DOKUMENT}) zu. Damit erlaubst du, dass dein Beitrag mit Ablago veröffentlicht wird, zum Beispiel unter der Apache-2.0. Deine eigenen Rechte an deinem Beitrag behältst du. Die Zustimmung gilt für alle Ablago-Repositories.`,
+                '',
+                'Schreib dazu genau diesen Satz als Kommentar in diesen Pull Request:',
+                '',
+                '```text',
+                SATZ_DE,
+                '```',
+                '',
+                `Thanks for your contribution! Before we can accept it, please agree once to our [Contributor License Agreement](${DOKUMENT}) by posting this comment:`,
+                '',
+                '```text',
+                SATZ_EN,
+                '```',
+                '',
+              ];
+              if (offen.length) zeilen.push(`Noch offen · still missing: ${offen.map((l) => '@' + l).join(', ')}`);
+              if (ohneKonto.length) {
+                zeilen.push('', `Diese Commits gehören zu keinem GitHub-Konto: ${ohneKonto.join(', ')}. Bitte die E-Mail-Adresse der Commits im GitHub-Konto eintragen und danach \`recheck\` schreiben. · These commits are not linked to a GitHub account; add the commit e-mail address to your account, then comment \`recheck\`.`);
+              }
+              text = zeilen.join('\n');
+            }
+            if (alt) {
+              if (alt.body !== text) await github.rest.issues.updateComment({ owner, repo, comment_id: alt.id, body: text });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number: nummer, body: text });
+            }
