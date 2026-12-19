@@ -8,7 +8,13 @@
 # Warum eigenes Skript statt „CLA Assistant Lite“: Die Action ist seit März 2026 archiviert und läuft noch auf Node 20.
 # Hier steckt nur actions/github-script drin, kein fremder Dienst.
 #
-# Sicherheit (pull_request_target und issue_comment laufen mit Schreibrechten im Ziel-Repository, auch bei Forks):
+# Auslöser: Neue Commits und Änderungen am Pull Request kommen über den Workflow „PR-Ereignis“ (pr-ereignis.yml,
+# Ereignis pull_request) per workflow_run, weil GitHub pull_request_target in öffentlichen Repositories sperrt.
+# Kommentare kommen direkt über issue_comment. Bei Pull Requests aus Forks von Erstbeitragenden startet „PR-Ereignis“
+# erst, wenn der Maintainer den Lauf freigibt; die Zustimmung per Kommentar wirkt sofort.
+#
+# Sicherheit (workflow_run und issue_comment laufen mit Schreibrechten im Ziel-Repository, auch bei Forks, und immer
+# in der Fassung dieses Workflows aus main):
 # - Es wird NIE Code aus dem Pull Request ausgecheckt oder ausgeführt. Gelesen werden nur Metadaten über die API
 #   (Autor des Pull Requests, Autoren der Commits).
 # - Texte aus Pull Request oder Kommentar kommen nie in ${{ }}-Ausdrücke innerhalb des Skripts; das Skript liest sie
@@ -17,22 +23,25 @@
 name: CLA
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  workflow_run:
+    workflows: [PR-Ereignis]
+    types: [completed]
   issue_comment:
     types: [created]
 
 permissions: {}
 
 concurrency:
-  group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: cla-${{ github.event.issue.number || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
   cancel-in-progress: false
 
 jobs:
   cla:
-    # Bei Kommentaren nur, wenn es um das CLA geht (Zustimmungssatz) oder jemand „recheck“ schreibt.
+    # Bei Kommentaren nur, wenn es um das CLA geht (Zustimmungssatz) oder jemand „recheck“ schreibt. Läufe für
+    # Dependabot entfallen: Er ist ausgenommen, und sein Token darf keinen Status setzen.
     if: >-
-      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.actor.login != 'dependabot[bot]') ||
       (github.event.issue.pull_request && (contains(github.event.comment.body, 'CLA') || github.event.comment.body == 'recheck'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -64,8 +73,23 @@ jobs:
             const normal = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '');
             const SAETZE = [normal(SATZ_DE), normal(SATZ_EN)];
 
-            // Pull Request holen (beim Kommentar steht nur die Nummer im Ereignis).
-            const nummer = context.eventName === 'pull_request_target' ? context.payload.pull_request.number : context.payload.issue.number;
+            // Pull Request holen. Beim Kommentar steht die Nummer im Ereignis; bei workflow_run wird er über Zweig und
+            // Stand gesucht (bei Forks fehlt er im Ereignis). Gibt es schon einen neueren Stand, prüft dessen Lauf.
+            let nummer;
+            if (context.eventName === 'workflow_run') {
+              const lauf = context.payload.workflow_run;
+              const offene = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: 'open', head: `${lauf.head_repository.owner.login}:${lauf.head_branch}`, per_page: 100,
+              });
+              const passend = offene.find((p) => p.head.sha === lauf.head_sha);
+              if (!passend) {
+                core.info(`Kein offener Pull Request zu ${lauf.head_sha}, nichts zu tun.`);
+                return;
+              }
+              nummer = passend.number;
+            } else {
+              nummer = context.payload.issue.number;
+            }
             const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: nummer });
             if (pr.state !== 'open') {
               core.info('Pull Request ist geschlossen, nichts zu tun.');
