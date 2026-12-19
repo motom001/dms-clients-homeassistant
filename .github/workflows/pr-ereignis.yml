@@ -1,0 +1,32 @@
+# Auslöser für die Workflows, die am Pull Request schreiben dürfen („Issue-Status“, „CLA“).
+#
+# GitHub sperrt `pull_request_target` in öffentlichen Repositories seit dem 2. Dezember 2026. Deshalb zwei Teile:
+# Dieser Workflow läuft beim Ereignis `pull_request` ohne Rechte, ohne Checkout und ohne Geheimnisse und tut nichts,
+# als fertig zu werden. Sein Ende startet per `workflow_run` die Workflows mit Schreibrechten. Die laufen immer in
+# ihrer Fassung aus main, auch bei Pull Requests aus Forks, und lesen den Pull Request nur über die GitHub-API.
+# Ein Pull Request kann diesen Workflow ändern, aber nie, was danach mit Rechten läuft.
+#
+# Der Name „PR-Ereignis“ ist die Verbindung: Die Folge-Workflows hören auf `workflow_run: workflows: [PR-Ereignis]`.
+name: PR-Ereignis
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  melden:
+    name: Ereignis weitergeben
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ereignis nennen
+        env:
+          NUMMER: ${{ github.event.pull_request.number }}
+          ART: ${{ github.event.action }}
+        run: echo "Pull Request #$NUMMER: $ART"
