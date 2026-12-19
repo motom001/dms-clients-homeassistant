@@ -29,4 +29,5 @@ jobs:
         env:
           NUMMER: ${{ github.event.pull_request.number }}
           ART: ${{ github.event.action }}
-        run: echo "Pull Request #$NUMMER: $ART"
+        run: |
+          echo "Pull Request #$NUMMER: $ART"
