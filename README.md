@@ -6,7 +6,7 @@ Die Integration **Ablago** zeigt in [Home Assistant](https://www.home-assistant.
 
 Sie spricht über die Bibliothek [`ablago`](https://pypi.org/project/ablago/) mit Ablago (Quelltext in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) und wird über den Marktplatz von Home Assistant installiert (bis 2026.10 über [HACS](https://hacs.xyz/)). Home Assistant nimmt keine neuen Integrationen mehr in den Kern auf; der Marktplatz ist der Weg für eigene Integrationen.
 
-Getestet mit Home Assistant 2026.10 und Ablago 0.290.8.
+Getestet mit Home Assistant 2026.10 und Ablago 0.304.3.
 
 ## Was du in Home Assistant bekommst
 
@@ -41,7 +41,7 @@ Home Assistant lädt die Bibliothek `ablago` beim ersten Start selbst von PyPI.
 
 ## Einrichten
 
-1. In Ablago: **Mein Konto → Schnittstellen → API-Schlüssel**, einen Schlüssel der Stufe **„nur Zähler“** anlegen. Er kann nur die Zahlen lesen.
+1. In Ablago: **Mein Konto → Meine Geräte → Neues Gerät verbinden → Zuhause: Home Assistant**, dann **Schlüssel erzeugen**. Der Schlüssel hat gleich die Stufe **„nur Zähler“** und kann nur die Zahlen lesen. Ablago zeigt ihn nur dieses eine Mal ganz, zusammen mit der Adresse. (Vor Ablago 0.355: **Mein Konto → Schnittstellen → API-Schlüssel**, Stufe „nur Zähler“.)
 2. In Home Assistant: **Einstellungen → Geräte & Dienste → Integration hinzufügen → Ablago**.
 3. **Adresse** (wie im Browser, z. B. `https://ablago.example.org`) und **API-Schlüssel** eintragen. „Zertifikat prüfen“ bleibt an, außer bei einem selbst signierten Zertifikat im Heimnetz.
 4. Das neue Gerät nach der Person umbenennen, z. B. in „Ablago · Lena“, und Home Assistant die Entitäts-IDs gleich mit ändern lassen. Der Schlüssel verrät nicht, wem er gehört; deshalb heißt das Gerät zuerst wie die Adresse.
@@ -120,7 +120,7 @@ Das Gerät einer Person fragt **einmal in der Minute** nach. Hat sich nichts ge�
 
 ## Entfernen
 
-**Einstellungen → Geräte & Dienste → Ablago → Eintrag → Löschen**, dann den Schlüssel in Ablago unter **Mein Konto → Schnittstellen → API-Schlüssel** widerrufen. Bei „Ablago · System“ ebenso den Schlüssel „Betriebszustand“ widerrufen. Danach im Marktplatz (oder in HACS) **Ablago → ⋮ → Entfernen**, bei einer Installation von Hand den Ordner `custom_components/ablago` löschen.
+**Einstellungen → Geräte & Dienste → Ablago → Eintrag → Löschen**, dann Home Assistant in Ablago unter **Mein Konto → Meine Geräte** trennen. Einen selbst angelegten Schlüssel, auch den mit „Betriebszustand“ für „Ablago · System“, löschst du unter **Mein Konto → Schnittstellen → API-Schlüssel**. Danach im Marktplatz (oder in HACS) **Ablago → ⋮ → Entfernen**, bei einer Installation von Hand den Ordner `custom_components/ablago` löschen.
 
 ## Entwickeln
 
