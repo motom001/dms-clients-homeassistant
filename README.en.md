@@ -6,7 +6,7 @@ The **Ablago** integration shows the counters of one person in [Ablago](https://
 
 It talks to Ablago through the library [`ablago`](https://pypi.org/project/ablago/) (source in [dms-clients](https://github.com/motom001/dms-clients/tree/main/python)) and is installed from the Home Assistant Marketplace (up to 2026.10 through [HACS](https://hacs.xyz/)). Home Assistant no longer accepts new integrations into its core; the Marketplace is the way for custom integrations.
 
-Tested with Home Assistant 2026.10 and Ablago 0.290.8.
+Tested with Home Assistant 2026.10 and Ablago 0.304.3.
 
 ## What you get in Home Assistant
 
@@ -41,7 +41,7 @@ Home Assistant fetches the library `ablago` from PyPI on the first start.
 
 ## Set up
 
-1. In Ablago: **My account → Connections → API keys**, create a key of the level **"counters only"**. It can only read the counters.
+1. In Ablago: **My account → My devices → Connect a new device → Home: Home Assistant**, then **Create key**. The key has the level **"counters only"** right away and can only read the counters. Ablago shows it in full only this once, together with the address. (Before Ablago 0.355: **My account → Connections → API keys**, level "counters only".)
 2. In Home Assistant: **Settings → Devices & services → Add integration → Ablago**.
 3. Enter the **address** (as in the browser, e.g. `https://ablago.example.org`) and the **API key**. Leave "Verify certificate" on, except for a self-signed certificate in your home network.
 4. Rename the new device after the person, e.g. "Ablago · Lena", and let Home Assistant rename the entity IDs as well. The key does not tell whom it belongs to, so the device is first named after the address.
@@ -120,7 +120,7 @@ A person's device asks **once a minute**. If nothing changed, Ablago answers wit
 
 ## Remove
 
-**Settings → Devices & services → Ablago → entry → Delete**, then revoke the key in Ablago under **My account → Connections → API keys**. For "Ablago · System" revoke its "system status" key the same way. Then in the Marketplace (or HACS) **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
+**Settings → Devices & services → Ablago → entry → Delete**, then disconnect Home Assistant in Ablago under **My account → My devices**. A key you created yourself, including the "system status" key for "Ablago · System", is deleted under **My account → Connections → API keys**. Then in the Marketplace (or HACS) **Ablago → ⋮ → Remove**, or for a manual installation delete the folder `custom_components/ablago`.
 
 ## Development
 
