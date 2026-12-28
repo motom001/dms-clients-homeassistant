@@ -17,4 +17,8 @@ updates:
       werkzeuge:
         patterns: ["*"]
         exclude-patterns: ["ablago"]
+    # habluetooth folgt Home Assistant, nicht der neuesten Fassung: Der Pin in anforderungen-test.txt gehört zur Fassung von
+    # pytest-homeassistant-custom-component und wird mit ihr von Hand nachgezogen.
+    ignore:
+      - dependency-name: habluetooth
     commit-message: { prefix: "Abhängigkeiten" }
