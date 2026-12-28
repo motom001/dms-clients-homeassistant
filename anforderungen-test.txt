@@ -1,6 +1,6 @@
 # Für die Tests der Integration (CI und lokal), Python 3.14 wie Home Assistant: pip install -r anforderungen-test.txt
 # ablago muss dieselbe Fassung sein wie in custom_components/ablago/manifest.json (Test test_dateien.py).
-ablago==0.3.1
+ablago==0.5.1
 pytest-homeassistant-custom-component==0.13.375
 # Home Assistant 2026.10.4 bringt habluetooth 7.1.2 mit (bluetooth/manifest.json). Ohne Pin zieht pip eine neuere Fassung, gegen die die Test-Vorrichtungen nicht mehr passen.
 habluetooth==7.1.2
